@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>초이스수학과학학원 | 스마트 학원 앱</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeSlideUp 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main App Mount -->
+  <div id="app" class="flex-1 flex flex-col min-h-screen"></div>
+
+  <script>
+    // =========================================================================
+    // 1. INITIAL DATA & STATE MODEL (Per Branch: 반곡점 / 무실점)
+    // =========================================================================
+    const STORAGE_KEY = 'choice_academy_app_state_v1';
+
+    function createInitialData() {
+      return {
+        currentBranch: null, // 'bangok' | 'musil' | null
+        currentRole: null,   // 'student' | 'parent' | 'teacher' | null
+        activeTab: null,     // role-specific tab
+        selectedChatPartnerId: null,
+        selectedReportId: null,
+        noticeFilterSubject: '전체',
+        branches: {
+          bangok: {
+            id: 'bangok',
+            name: '반곡점',
+            address: '강원 원주시 반곡동 혁신로',
+            phone: '033-742-1001',
+            classes: ['중2 수학 심화반', '중3 과학 핵심반', '고1 수학(상)반', '고1 통합과학반'],
+            students: [
+              { id: 'st_b1', name: '김민준', grade: '중2', className: '중2 수학 심화반' },
+              { id: 'st_b2', name: '이서연', grade: '중3', className: '중3 과학 핵심반' },
+              { id: 'st_b3', name: '박지훈', grade: '고1', className: '고1 수학(상)반' }
+            ],
+            parents: [
+              { id: 'pa_b1', name: '김민준 학부모님', studentName: '김민준' },
+              { id: 'pa_b2', name: '이서연 학부모님', studentName: '이서연' },
+              { id: 'pa_b3', name: '박지훈 학부모님', studentName: '박지훈' }
+            ],
+            teacherName: '최현우 선생님',
+            directorName: '반곡점 원장님',
+            notices: [
+              {
+                id: 'n_b1',
+                date: '2026-12-15',
+                subject: '수학',
+                className: '중2 수학 심화반',
+                author: '최현우 선생님',
+                title: '일차함수 활용 및 기출 문제 풀이',
+                content: '오늘 수업에서는 일차함수 그래프와 연립방정식의 해의 관계를 집중적으로 다뤘습니다. 개념 정리가 잘 된 학생들은 심화 문항까지 깔끔하게 풀었습니다.',
+                homework: '워크북 p.42~45 풀어오기 (오답노트 필수 작성)',
+                memo: '다음 시간 시작 시 10분 데일리 테스트가 있습니다.',
+                acknowledgedByStudent: false,
+                acknowledgedByParent: false
+              },
+              {
+                id: 'n_b2',
+                date: '2026-12-14',
+                subject: '과학',
+                className: '중3 과학 핵심반',
+                author: '박소영 선생님',
+                title: '화학 반응의 규칙성과 질량 보존 법칙',
+                content: '앙금 생성 반응과 기체 발생 반응에서의 질량 보존 원리를 실험 영상과 함께 정리했습니다.',
+                homework: '개념완성 p.68~71 문제 풀이 및 개념 백지 테스트 준비',
+                memo: '실험 보고서 프린트물 지참 바랍니다.',
+                acknowledgedByStudent: true,
+                acknowledgedByParent: true
+              }
+            ],
+            progress: [
+              {
+                id: 'p_b1',
+                date: '2026-12-15',
+                subject: '수학',
+                className: '중2 수학 심화반',
+                unit: '4단원. 일차함수와 일차방정식의 관계',
+                pages: '교재 p.112 ~ p.120',
+                status: '완료',
+                note: '응용 문제 정답률 85% 달성, 다음 시간 단원 마무리 예정'
+              },
+              {
+                id: 'p_b2',
+                date: '2026-12-14',
+                subject: '과학',
+                className: '중3 과학 핵심반',
+                unit: '1단원. 화학 반응의 규칙과 에너지 변화',
+                pages: '교재 p.64 ~ p.71',
+                status: '진행중',
+                note: '일정 성분비 법칙 계산 파트 추가 보충 필요'
+              }
+            ],
+            reports: [
+              {
+                id: 'r_b1',
+                date: '2026-12-15',
+                studentId: 'st_b1',
+                studentName: '김민준',
+                subject: '수학',
+                period: '12월 2주차 학습리포트',
+                unit: '일차함수와 그래프',
+                scores: { understanding: 92, homework: 95, attitude: 90 },
+                trendLabels: ['11월 3주', '11월 4주', '12월 1주', '12월 2주'],
+                trendScores: [80, 84, 88, 92],
+                comment: '민준 학생은 함수 그래프 해석 능력이 크게 향상되었습니다. 계산 실수만 줄이면 최상위권 유지가 충분합니다. 과제 성실도도 매우 우수합니다.'
+              },
+              {
+                id: 'r_b2',
+                date: '2026-12-10',
+                studentId: 'st_b1',
+                studentName: '김민준',
+                subject: '과학',
+                period: '12월 1주차 학습리포트',
+                unit: '전기와 자기',
+                scores: { understanding: 86, homework: 90, attitude: 92 },
+                trendLabels: ['11월 2주', '11월 3주', '11월 4주', '12월 1주'],
+                trendScores: [78, 82, 84, 86],
+                comment: '옴의 법칙과 저항의 직렬/병렬 연결 개념을 정확히 이해하고 있습니다. 서술형 답안 작성 연습을 조금 더 진행하겠습니다.'
+              }
+            ],
+            chats: {
+              'student_st_b1': [
+                { sender: 'teacher', name: '최현우 선생님', text: '민준아, 오늘 일차함수 심화 문제집 14번 질문했던 거 잘 이해됐니?', time: '오후 5:20' },
+                { sender: 'student', name: '김민준', text: '네 선생님! 그래프 기울기 구하는 부분 다시 풀어보니 이해됐어요.', time: '오후 5:25' }
+              ],
+              'student_st_b2': [
+                { sender: 'teacher', name: '최현우 선생님', text: '서연아 내일 과학 보충 프린트 꼭 챙겨오세요!', time: '오후 4:10' }
+              ],
+              'student_st_b3': [
+                { sender: 'student', name: '박지훈', text: '선생님 오늘 숙제 범위가 몇 쪽까지인가요?', time: '오후 6:05' }
+              ],
+              'parent_pa_b1': [
+                { sender: 'teacher', name: '최현우 선생님', text: '안녕하세요 어머님, 반곡점 최현우 선생님입니다. 민준이 이번 주 데일리 테스트 성적이 많이 올랐습니다.', time: '오후 3:40' },
+                { sender: 'parent', name: '김민준 학부모님', text: '감사합니다 선생님! 집에서도 오답노트 꼼꼼히 챙겨보도록 하겠습니다.', time: '오후 3:52' }
+              ],
+              'parent_pa_b2': [
+                { sender: 'parent', name: '이서연 학부모님', text: '선생님, 서연이 이번 주 금요일 병원 예약 때문에 30분 정도 늦을 것 같습니다.', time: '오전 11:15' }
+              ],
+              'parent_pa_b3': [],
+              'director': [
+                { sender: 'director', name: '반곡점 원장님', text: '최 선생님, 이번 주 반곡점 중등부 겨울방학 특강 시간표 최종안 확인 부탁드립니다.', time: '오후 1:10' },
+                { sender: 'teacher', name: '최현우 선생님', text: '네 원장님, 수업 마치고 오후 7시 전까지 검토해서 말씀드리겠습니다.', time: '오후 1:18' }
+              ]
+            }
+          },
+          musil: {
+            id: 'musil',
+            name: '무실점',
+            address: '강원 원주시 무실동 시청로',
+            phone: '033-745-2002',
+            classes: ['중1 수학 기초탄탄반', '중2 과학 탐구반', '고2 수학 I 심화반', '고2 물리학 I반'],
+            students: [
+              { id: 'st_m1', name: '정하윤', grade: '고2', className: '고2 수학 I 심화반' },
+              { id: 'st_m2', name: '강도현', grade: '중2', className: '중2 과학 탐구반' }
+            ],
+            parents: [
+              { id: 'pa_m1', name: '정하윤 학부모님', studentName: '정하윤' },
+              { id: 'pa_m2', name: '강도현 학부모님', studentName: '강도현' }
+            ],
+            teacherName: '한지민 선생님',
+            directorName: '무실점 원장님',
+            notices: [
+              {
+                id: 'n_m1',
+                date: '2026-12-15',
+                subject: '수학',
+                className: '고2 수학 I 심화반',
+                author: '한지민 선생님',
+                title: '지수함수와 로그함수의 최대·최소',
+                content: '치환을 이용한 지수·로그함수의 최대·최소 문제에서 범위 설정 실수를 줄이는 연습을 집중 진행했습니다.',
+                homework: '기출 마스터 p.88~93 짝수번 문항 풀이',
+                memo: '주말 클리닉 신청자는 금요일까지 말씀해주세요.',
+                acknowledgedByStudent: false,
+                acknowledgedByParent: false
+              }
+            ],
+            progress: [
+              {
+                id: 'p_m1',
+                date: '2026-12-15',
+                subject: '수학',
+                className: '고2 수학 I 심화반',
+                unit: '1단원. 지수함수와 로그함수',
+                pages: '교재 p.82 ~ p.93',
+                status: '진행중',
+                note: '모의고사 4점 문항 접근법 훈련 진행 중'
+              }
+            ],
+            reports: [
+              {
+                id: 'r_m1',
+                date: '2026-12-15',
+                studentId: 'st_m1',
+                studentName: '정하윤',
+                subject: '수학',
+                period: '12월 2주차 학습리포트',
+                unit: '지수함수와 로그함수',
+                scores: { understanding: 94, homework: 92, attitude: 96 },
+                trendLabels: ['11월 3주', '11월 4주', '12월 1주', '12월 2주'],
+                trendScores: [85, 88, 91, 94],
+                comment: '하윤 학생은 고난도 문항에 대한 끈기가 매우 좋습니다. 그래프 개형을 스스로 그려서 푸는 습관이 잘 자리 잡았습니다.'
+              }
+            ],
+            chats: {
+              'student_st_m1': [
+                { sender: 'teacher', name: '한지민 선생님', text: '하윤아 오늘 수고했어! 주말 클리닉 시간표 확인해봐.', time: '오후 6:00' }
+              ],
+              'student_st_m2': [],
+              'parent_pa_m1': [
+                { sender: 'teacher', name: '한지민 선생님', text: '안녕하세요 어머님, 무실점 한지민 선생님입니다. 하윤이 모의고사 대비 진도가 순조롭게 진행 중입니다.', time: '오후 2:30' }
+              ],
+              'parent_pa_m2': [],
+              'director': [
+                { sender: 'director', name: '무실점 원장님', text: '한 선생님, 무실점 신규 상담 예약 건 공유드립니다. 오후에 확인 부탁해요.', time: '오전 10:45' }
+              ]
+            }
+          }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.branches && parsed.branches.bangok && parsed.branches.musil) {
+            return parsed;
+          }
+        }
+      } catch (e) { /* ignore storage errors */ }
+      return createInitialData();
+    }
+
+    let state = loadState();
+    let activeChartInstance = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) { /* ignore storage errors */ }
+    }
+
+    // =========================================================================
+    // 2. UTILITIES
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-slate-900 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white';
+      toast.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 pointer-events-auto animate-fade-up`;
+      toast.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      if (window.lucide) lucide.createIcons({ nodes: [toast] });
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s';
+        setTimeout(() => toast.remove(), 220);
+      }, 2600);
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      const h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? '오후' : '오전';
+      const h12 = h % 12 || 12;
+      return `${ampm} ${h12}:${m}`;
+    }
+
+    function getTodayISO() {
+      return '2026-12-15';
+    }
+
+    function getCurrentBranchObj() {
+      return state.currentBranch ? state.branches[state.currentBranch] : null;
+    }
+
+    // =========================================================================
+    // 3. NAVIGATION & STATE MUTATIONS
+    // =========================================================================
+    function selectBranch(branchId) {
+      state.currentBranch = branchId;
+      state.currentRole = null;
+      state.activeTab = null;
+      state.selectedChatPartnerId = null;
+      state.selectedReportId = null;
+      saveState();
+      render();
+    }
+
+    function selectRole(role) {
+      state.currentRole = role;
+      const branch = getCurrentBranchObj();
+      if (role === 'student') {
+        state.activeTab = 'notices';
+        state.selectedChatPartnerId = branch ? `student_${branch.students[0].id}` : null;
+      } else if (role === 'parent') {
+        state.activeTab = 'notices';
+        state.selectedChatPartnerId = branch ? `parent_${branch.parents[0].id}` : null;
+        state.selectedReportId = branch && branch.reports[0] ? branch.reports[0].id : null;
+      } else if (role === 'teacher') {
+        state.activeTab = 'student_chat';
+        state.selectedChatPartnerId = branch ? `student_${branch.students[0].id}` : null;
+      }
+      state.noticeFilterSubject = '전체';
+      saveState();
+      render();
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      const branch = getCurrentBranchObj();
+      if (state.currentRole === 'teacher' && branch) {
+        if (tab === 'student_chat') {
+          state.selectedChatPartnerId = `student_${branch.students[0].id}`;
+        } else if (tab === 'parent_chat') {
+          state.selectedChatPartnerId = `parent_${branch.parents[0].id}`;
+        } else if (tab === 'director_chat') {
+          state.selectedChatPartnerId = 'director';
+        }
+      }
+      saveState();
+      render();
+    }
+
+    function goBackToBranches() {
+      state.currentBranch = null;
+      state.currentRole = null;
+      state.activeTab = null;
+      saveState();
+      render();
+    }
+
+    function goBackToRoles() {
+      state.currentRole = null;
+      state.activeTab = null;
+      saveState();
+      render();
+    }
+
+    function resetDemoData() {
+      state = createInitialData();
+      saveState();
+      showToast('샘플 데이터가 초기 상태로 복원되었습니다.');
+      render();
+    }
+
+    // =========================================================================
+    // 4. RENDERING: SCREEN 1 (BRANCH SELECTION)
+    // =========================================================================
+    function renderBranchSelection() {
+      return `
+        <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white">
+          <div class="w-full max-w-2xl animate-fade-up">
+            <!-- Academy Branding -->
+            <div class="text-center mb-8 sm:mb-10">
+              <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 mb-4 shadow-lg">
+                <svg class="w-9 h-9 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+                  <path d="M9 10h6"/>
+                  <path d="M12 7v6"/>
+                </svg>
+              </div>
+              <p class="text-xs font-semibold tracking-widest uppercase text-indigo-300 mb-1">CHOICE MATH & SCIENCE ACADEMY</p>
+              <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">초이스수학과학학원</h1>
+              <p class="text-slate-300 text-sm sm:text-base mt-2">이용하실 지점을 선택해 주세요</p>
+            </div>
+
+            <!-- Branch Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+              ${Object.values(state.branches).map((b, idx) => `
+                <button
+                  type="button"
+                  data-select-branch="${b.id}"
+                  class="group text-left bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 hover:border-indigo-400/60 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-xl focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                >
+                  <div class="flex items-start justify-between mb-4">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${idx === 0 ? 'bg-indigo-500/30 text-indigo-200' : 'bg-emerald-500/30 text-emerald-200'}">
+                      <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                      지점 ${idx + 1}
+                    </span>
+                    <span class="w-9 h-9 rounded-full bg-white/10 group-hover:bg-indigo-500 flex items-center justify-center transition-colors">
+                      <i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>
+                    </span>
+                  </div>
+                  <h2 class="text-2xl font-bold text-white mb-1">${escapeHtml(b.name)}</h2>
+                  <p class="text-sm text-slate-300 mb-4">${escapeHtml(b.address)}</p>
+                  <div class="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
+                    <span class="flex items-center gap-1.5">
+                      <i data-lucide="phone" class="w-3.5 h-3.5 text-slate-400"></i>
+                      ${escapeHtml(b.phone)}
+                    </span>
+                    <span class="text-indigo-300 font-medium group-hover:underline">입장하기 →</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="mt-8 text-center">
+              <button type="button" id="btn-reset-demo" class="text-xs text-slate-400 hover:text-slate-200 underline underline-offset-4 transition-colors">
+                데모 데이터 초기화
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. RENDERING: SCREEN 2 (ROLE SELECTION: 학생 / 학부모 / 선생님)
+    // =========================================================================
+    function renderRoleSelection() {
+      const branch = getCurrentBranchObj();
+      const roles = [
+        {
+          id: 'student',
+          title: '학생',
+          subtitle: '수업 알림장 확인 및 선생님과 채팅',
+          icon: 'graduation-cap',
+          color: 'from-sky-500 to-blue-600',
+          features: ['매일 수업 후 알림장 열람', '담당 선생님과 1:1 채팅']
+        },
+        {
+          id: 'parent',
+          title: '학부모',
+          subtitle: '알림장·학습리포트 열람 및 선생님 소통',
+          icon: 'users',
+          color: 'from-emerald-500 to-teal-600',
+          features: ['알림장 열람 및 확인', '담당 선생님과 채팅', '학습리포트 열람']
+        },
+        {
+          id: 'teacher',
+          title: '선생님',
+          subtitle: '소통 채팅 및 알림장·진도·리포트 관리',
+          icon: 'book-open-check',
+          color: 'from-indigo-500 to-violet-600',
+          features: ['학생 · 학부모 · 원장님 채팅', '알림장 등록 · 진도 기록 · 리포트 등록']
+        }
+      ];
+
+      return `
+        <div class="flex-1 flex flex-col bg-slate-50">
+          <!-- Top Bar -->
+          <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+            <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
+              <button type="button" id="btn-back-branches" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                지점 선택
+              </button>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-900 text-sm sm:text-base">초이스수학과학학원</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">${escapeHtml(branch.name)}</span>
+              </div>
+              <div class="w-16"></div>
+            </div>
+          </header>
+
+          <!-- Role Cards -->
+          <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+            <div class="w-full max-w-3xl animate-fade-up">
+              <div class="text-center mb-8">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-3">
+                  <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                  ${escapeHtml(branch.name)} 캠퍼스
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">사용자 유형을 선택하세요</h1>
+                <p class="text-slate-500 text-sm mt-1.5">학생, 학부모, 선생님 전용 화면으로 바로 이동합니다</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                ${roles.map(r => `
+                  <button
+                    type="button"
+                    data-select-role="${r.id}"
+                    class="group text-left bg-white hover:bg-slate-50/80 border border-slate-200 hover:border-indigo-400 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <div>
+                      <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${r.color} text-white flex items-center justify-center mb-4 shadow-sm group-hover:scale-105 transition-transform">
+                        <i data-lucide="${r.icon}" class="w-6 h-6"></i>
+                      </div>
+                      <h2 class="text-xl font-bold text-slate-900 mb-1">${r.title}</h2>
+                      <p class="text-xs text-slate-500 mb-4 leading-relaxed">${r.subtitle}</p>
+                      <ul class="space-y-1.5 mb-5">
+                        ${r.features.map(f => `
+                          <li class="flex items-start gap-1.5 text-xs text-slate-600">
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5"></i>
+                            <span>${f}</span>
+                          </li>
+                        `).join('')}
+                      </ul>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-indigo-600">
+                      <span>${r.title} 입장</span>
+                      <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. SHARED COMPONENTS (HEADER, NOTICES, CHAT, REPORTS)
+    // =========================================================================
+    function renderAppShell(tabs, contentHtml) {
+      const branch = getCurrentBranchObj();
+      const roleLabels = { student: '학생', parent: '학부모', teacher: '선생님' };
+      const roleColors = {
+        student: 'bg-sky-100 text-sky-700',
+        parent: 'bg-emerald-100 text-emerald-700',
+        teacher: 'bg-indigo-100 text-indigo-700'
+      };
+
+      return `
+        <div class="flex-1 flex flex-col min-h-screen bg-slate-100">
+          <!-- Top App Header -->
+          <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+            <div class="max-w-5xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button type="button" id="btn-back-roles" title="역할 선택으로" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0">
+                  <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-bold text-slate-900 text-sm sm:text-base truncate">초이스수학과학학원</span>
+                  <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 shrink-0">${escapeHtml(branch.name)}</span>
+                  <span class="px-2 py-0.5 rounded-md text-xs font-semibold ${roleColors[state.currentRole]} shrink-0">${roleLabels[state.currentRole]}</span>
+                </div>
+              </div>
+              <button type="button" id="btn-back-branches" class="text-xs font-medium text-slate-500 hover:text-indigo-600 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition-colors shrink-0 flex items-center gap-1">
+                <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">지점 변경</span>
+              </button>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="max-w-5xl mx-auto px-3 sm:px-6 border-t border-slate-100 overflow-x-auto scrollbar-thin">
+              <nav class="flex items-center gap-1 py-1.5 min-w-max">
+                ${tabs.map(t => {
+                  const active = state.activeTab === t.id;
+                  return `
+                    <button
+                      type="button"
+                      data-tab="${t.id}"
+                      class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                        active
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      }"
+                    >
+                      <i data-lucide="${t.icon}" class="w-4 h-4"></i>
+                      <span>${t.label}</span>
+                      ${t.badge ? `<span class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-600'}">${t.badge}</span>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </nav>
+            </div>
+          </header>
+
+          <!-- Main Content -->
+          <main class="flex-1 max-w-5xl w-full mx-auto p-3 sm:p-6">
+            ${contentHtml}
+          </main>
+        </div>
+      `;
+    }
+
+    function renderNoticeList(viewerRole) {
+      const branch = getCurrentBranchObj();
+      const subjects = ['전체', '수학', '과학'];
+      const filtered = branch.notices.filter(n => state.noticeFilterSubject === '전체' || n.subject === state.noticeFilterSubject);
+
+      return `
+        <div class="space-y-4 animate-fade-up">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="clipboard-list" class="w-5 h-5 text-indigo-600"></i>
+                매일 수업 후 알림장
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">선생님이 수업 직후 등록한 진도, 과제 및 공지사항을 확인하세요.</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${subjects.map(sub => `
+                <button
+                  type="button"
+                  data-filter-subject="${sub}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    state.noticeFilterSubject === sub
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }"
+                >${sub}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
+              등록된 알림장이 없습니다.
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${filtered.map(n => {
+                const isAck = viewerRole === 'student' ? n.acknowledgedByStudent : n.acknowledgedByParent;
+                const subBadge = n.subject === '수학' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                return `
+                  <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${subBadge}">${escapeHtml(n.subject)}</span>
+                        <span class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full">${escapeHtml(n.className)}</span>
+                      </div>
+                      <span class="text-xs text-slate-400 font-medium">${escapeHtml(n.date)} · ${escapeHtml(n.author)}</span>
+                    </div>
+
+                    <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-2">${escapeHtml(n.title)}</h3>
+                    <p class="text-sm text-slate-700 leading-relaxed mb-4">${escapeHtml(n.content)}</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+                      <div class="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3">
+                        <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5 mb-1">
+                          <i data-lucide="pencil-ruler" class="w-3.5 h-3.5"></i>
+                          오늘의 과제
+                        </div>
+                        <p class="text-xs sm:text-sm text-amber-950">${escapeHtml(n.homework)}</p>
+                      </div>
+                      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div class="text-xs font-bold text-slate-700 flex items-center gap-1.5 mb-1">
+                          <i data-lucide="bell" class="w-3.5 h-3.5 text-indigo-500"></i>
+                          전달 사항
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(n.memo || '특이사항 없음')}</p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-end pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        data-ack-notice="${n.id}"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          isAck
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                        }"
+                      >
+                        <i data-lucide="${isAck ? 'check-check' : 'check'}" class="w-3.5 h-3.5"></i>
+                        ${isAck ? '확인 완료' : '알림장 확인'}
+                      </button>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderChatView({ partners, activeThreadId, selfSenderType, selfName, headerTitle, headerSubtitle }) {
+      const branch = getCurrentBranchObj();
+      const messages = branch.chats[activeThreadId] || [];
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col md:flex-row h-[calc(100vh-12rem)] min-h-[460px] animate-fade-up">
+          ${partners && partners.length > 0 ? `
+            <!-- Partner List Sidebar -->
+            <aside class="w-full md:w-64 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/70 flex flex-col shrink-0">
+              <div class="p-3 border-b border-slate-200 bg-white">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">대화 대상 선택</h3>
+              </div>
+              <div class="flex md:flex-col overflow-x-auto md:overflow-y-auto p-2 gap-1.5 scrollbar-thin">
+                ${partners.map(p => {
+                  const isSel = activeThreadId === p.threadId;
+                  const threadMsgs = branch.chats[p.threadId] || [];
+                  const lastMsg = threadMsgs[threadMsgs.length - 1];
+                  return `
+                    <button
+                      type="button"
+                      data-select-chat="${p.threadId}"
+                      class="text-left px-3 py-2.5 rounded-xl transition-all shrink-0 md:shrink flex items-center gap-2.5 ${
+                        isSel ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white md:bg-transparent hover:bg-slate-200/60 text-slate-800 border border-slate-200 md:border-0'
+                      }"
+                    >
+                      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                        isSel ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
+                      }">
+                        ${escapeHtml(p.label.slice(0, 1))}
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(p.label)}</div>
+                        <div class="text-[11px] truncate ${isSel ? 'text-indigo-100' : 'text-slate-500'}">
+                          ${lastMsg ? escapeHtml(lastMsg.text) : escapeHtml(p.sub)}
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </aside>
+          ` : ''}
+
+          <!-- Chat Thread Area -->
+          <div class="flex-1 flex flex-col min-w-0 bg-slate-50/40">
+            <div class="px-4 py-3 bg-white border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(headerTitle)}</h2>
+                <p class="text-xs text-slate-500">${escapeHtml(headerSubtitle)}</p>
+              </div>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                연결됨
+              </span>
+            </div>
+
+            <!-- Messages -->
+            <div id="chat-messages-box" class="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin">
+              ${messages.length === 0 ? `
+                <div class="h-full flex flex-col items-center justify-center text-slate-400 text-sm">
+                  <i data-lucide="message-circle" class="w-8 h-8 mb-2 opacity-50"></i>
+                  <p>아직 대화 내용이 없습니다. 첫 메시지를 보내보세요.</p>
+                </div>
+              ` : messages.map(m => {
+                const isSelf = m.sender === selfSenderType;
+                return `
+                  <div class="flex flex-col ${isSelf ? 'items-end' : 'items-start'}">
+                    <span class="text-[11px] text-slate-500 mb-1 px-1">${escapeHtml(m.name)}</span>
+                    <div class="flex items-end gap-1.5 max-w-[82%] ${isSelf ? 'flex-row-reverse' : 'flex-row'}">
+                      <div class="px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed shadow-xs ${
+                        isSelf
+                          ? 'bg-indigo-600 text-white rounded-br-sm'
+                          : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
+                      }">
+                        ${escapeHtml(m.text)}
+                      </div>
+                      <span class="text-[10px] text-slate-400 shrink-0 pb-0.5">${escapeHtml(m.time)}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Input Form -->
+            <form id="chat-form" data-thread-id="${activeThreadId}" data-sender-type="${selfSenderType}" data-sender-name="${escapeHtml(selfName)}" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+              <input
+                type="text"
+                id="chat-input"
+                placeholder="메시지를 입력하세요..."
+                autocomplete="off"
+                class="flex-1 px-4 py-2.5 bg-slate-100 focus:bg-white border border-transparent focus:border-indigo-400 rounded-xl text-sm outline-none transition-all"
+              />
+              <button type="submit" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0">
+                <span>전송</span>
+                <i data-lucide="send" class="w-4 h-4"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. ROLE VIEWS: STUDENT / PARENT / TEACHER
+    // =========================================================================
+    function renderStudentView() {
+      const branch = getCurrentBranchObj();
+      const student = branch.students[0];
+      const unackCount = branch.notices.filter(n => !n.acknowledgedByStudent).length;
+
+      const tabs = [
+        { id: 'notices', label: '알림장', icon: 'clipboard-list', badge: unackCount > 0 ? unackCount : null },
+        { id: 'chat', label: '선생님 채팅', icon: 'message-square' }
+      ];
+
+      let body = '';
+      if (state.activeTab === 'notices') {
+        body = renderNoticeList('student');
+      } else {
+        const threadId = `student_${student.id}`;
+        body = renderChatView({
+          partners: null,
+          activeThreadId: threadId,
+          selfSenderType: 'student',
+          selfName: student.name,
+          headerTitle: `${branch.teacherName}과의 채팅`,
+          headerSubtitle: `${student.name} (${student.className}) · 질문이나 숙제 문의를 남겨보세요`
+        });
+      }
+
+      return renderAppShell(tabs, body);
+    }
+
+    function renderParentView() {
+      const branch = getCurrentBranchObj();
+      const parent = branch.parents[0];
+      const unackCount = branch.notices.filter(n => !n.acknowledgedByParent).length;
+
+      const tabs = [
+        { id: 'notices', label: '알림장 열람', icon: 'clipboard-list', badge: unackCount > 0 ? unackCount : null },
+        { id: 'chat', label: '선생님 채팅', icon: 'message-square' },
+        { id: 'reports', label: '학습리포트 열람', icon: 'bar-chart-3' }
+      ];
+
+      let body = '';
+      if (state.activeTab === 'notices') {
+        body = renderNoticeList('parent');
+      } else if (state.activeTab === 'chat') {
+        const threadId = `parent_${parent.id}`;
+        body = renderChatView({
+          partners: null,
+          activeThreadId: threadId,
+          selfSenderType: 'parent',
+          selfName: parent.name,
+          headerTitle: `담당 ${branch.teacherName} 소통방`,
+          headerSubtitle: `${parent.studentName} 학생 학부모님 · 학습 상담 및 출결 문의`
+        });
+      } else {
+        body = renderParentReportsView();
+      }
+
+      return renderAppShell(tabs, body);
+    }
+
+    function renderParentReportsView() {
+      const branch = getCurrentBranchObj();
+      const reports = branch.reports;
+      const selected = reports.find(r => r.id === state.selectedReportId) || reports[0];
+
+      if (!selected) {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
+            아직 등록된 학습리포트가 없습니다.
+          </div>
+        `;
+      }
+
+      const avg = Math.round((selected.scores.understanding + selected.scores.homework + selected.scores.attitude) / 3);
+
+      return `
+        <div class="space-y-4 animate-fade-up">
+          <!-- Report Selector -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-600"></i>
+                학습리포트 열람
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">선생님이 등록한 주차별 성취도 및 종합 평가를 확인하세요.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${reports.map(r => `
+                <button
+                  type="button"
+                  data-select-report="${r.id}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    selected.id === r.id
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }"
+                >
+                  ${escapeHtml(r.studentName)} · ${escapeHtml(r.subject)} (${escapeHtml(r.date)})
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Selected Report Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-6">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2 mb-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(selected.subject)}</span>
+                  <span class="text-xs text-slate-500">${escapeHtml(selected.date)}</span>
+                </div>
+                <h3 class="text-xl font-extrabold text-slate-900">${escapeHtml(selected.studentName)} 학생 - ${escapeHtml(selected.period)}</h3>
+                <p class="text-sm text-slate-500 mt-0.5">평가 단원: ${escapeHtml(selected.unit)}</p>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-center">
+                <div class="text-[11px] font-semibold text-emerald-700">종합 평균</div>
+                <div class="text-2xl font-extrabold text-emerald-700">${avg}점</div>
+              </div>
+            </div>
+
+            <!-- KPI Scores -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-center">
+                <div class="text-xs text-slate-500 font-medium mb-1">개념 이해도</div>
+                <div class="text-xl font-bold text-slate-900">${selected.scores.understanding}점</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-center">
+                <div class="text-xs text-slate-500 font-medium mb-1">과제 수행률</div>
+                <div class="text-xl font-bold text-slate-900">${selected.scores.homework}점</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-center">
+                <div class="text-xs text-slate-500 font-medium mb-1">수업 태도</div>
+                <div class="text-xl font-bold text-slate-900">${selected.scores.attitude}점</div>
+              </div>
+            </div>
+
+            <!-- Chart -->
+            <div>
+              <h4 class="text-sm font-bold text-slate-800 mb-3">최근 성취도 변화 추이</h4>
+              <div class="relative h-60 w-full bg-slate-50/60 rounded-xl p-3 border border-slate-200">
+                <canvas id="report-trend-chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Teacher Comment -->
+            <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-4">
+              <div class="text-xs font-bold text-indigo-800 flex items-center gap-1.5 mb-1.5">
+                <i data-lucide="message-square-quote" class="w-4 h-4"></i>
+                담당 선생님 종합 의견
+              </div>
+              <p class="text-sm text-slate-800 leading-relaxed">${escapeHtml(selected.comment)}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherView() {
+      const branch = getCurrentBranchObj();
+      const tabs = [
+        { id: 'student_chat', label: '학생 채팅', icon: 'graduation-cap' },
+        { id: 'parent_chat', label: '학부모 채팅', icon: 'users' },
+        { id: 'director_chat', label: '원장님 소통', icon: 'shield-check' },
+        { id: 'post_notice', label: '알림장 등록', icon: 'clipboard-edit' },
+        { id: 'record_progress', label: '진도 기록', icon: 'trending-up' },
+        { id: 'post_report', label: '학습리포트 등록', icon: 'file-bar-chart' }
+      ];
+
+      let body = '';
+      if (state.activeTab === 'student_chat') {
+        const partners = branch.students.map(s => ({
+          threadId: `student_${s.id}`,
+          label: s.name,
+          sub: s.className
+        }));
+        const activeId = state.selectedChatPartnerId && state.selectedChatPartnerId.startsWith('student_')
+          ? state.selectedChatPartnerId
+          : partners[0].threadId;
+        const currentStudent = branch.students.find(s => `student_${s.id}` === activeId) || branch.students[0];
+        body = renderChatView({
+          partners,
+          activeThreadId: activeId,
+          selfSenderType: 'teacher',
+          selfName: branch.teacherName,
+          headerTitle: `${currentStudent.name} 학생과의 채팅`,
+          headerSubtitle: `${currentStudent.grade} · ${currentStudent.className}`
+        });
+      } else if (state.activeTab === 'parent_chat') {
+        const partners = branch.parents.map(p => ({
+          threadId: `parent_${p.id}`,
+          label: p.name,
+          sub: `학생: ${p.studentName}`
+        }));
+        const activeId = state.selectedChatPartnerId && state.selectedChatPartnerId.startsWith('parent_')
+          ? state.selectedChatPartnerId
+          : partners[0].threadId;
+        const currentParent = branch.parents.find(p => `parent_${p.id}` === activeId) || branch.parents[0];
+        body = renderChatView({
+          partners,
+          activeThreadId: activeId,
+          selfSenderType: 'teacher',
+          selfName: branch.teacherName,
+          headerTitle: `${currentParent.name} 소통방`,
+          headerSubtitle: `자녀: ${currentParent.studentName} 학생`
+        });
+      } else if (state.activeTab === 'director_chat') {
+        body = renderChatView({
+          partners: null,
+          activeThreadId: 'director',
+          selfSenderType: 'teacher',
+          selfName: branch.teacherName,
+          headerTitle: `${branch.directorName}과의 직통 소통방`,
+          headerSubtitle: `${branch.name} 운영 · 시간표 · 학생 상담 공유`
+        });
+      } else if (state.activeTab === 'post_notice') {
+        body = renderTeacherNoticeForm();
+      } else if (state.activeTab === 'record_progress') {
+        body = renderTeacherProgressView();
+      } else if (state.activeTab === 'post_report') {
+        body = renderTeacherReportForm();
+      }
+
+      return renderAppShell(tabs, body);
+    }
+
+    function renderTeacherNoticeForm() {
+      const branch = getCurrentBranchObj();
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 animate-fade-up">
+          <!-- Form -->
+          <form id="teacher-notice-form" class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="clipboard-edit" class="w-5 h-5 text-indigo-600"></i>
+                새 알림장 등록
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">등록 즉시 해당 지점 학생 및 학부모 알림장에 반영됩니다.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">날짜</label>
+                <input type="date" name="date" value="${getTodayISO()}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">과목</label>
+                <select name="subject" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none bg-white">
+                  <option value="수학">수학</option>
+                  <option value="과학">과학</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">수업 반</label>
+                <select name="className" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none bg-white">
+                  ${branch.classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">알림장 제목</label>
+              <input type="text" name="title" required placeholder="예: 이차방정식 근의 공식과 활용" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">오늘 수업 내용</label>
+              <textarea name="content" rows="3" required placeholder="오늘 다룬 핵심 개념과 학생들의 수업 반응을 입력하세요." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">오늘의 과제</label>
+              <input type="text" name="homework" required placeholder="예: 개념원리 p.74~77 풀어오기" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">전달 사항 (선택)</label>
+              <input type="text" name="memo" placeholder="예: 다음 시간 단원평가 예정" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-500 outline-none" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+              알림장 등록하기
+            </button>
+          </form>
+
+          <!-- Recent Notices -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">최근 등록된 알림장 (${branch.notices.length})</h3>
+            <div class="space-y-2.5 overflow-y-auto max-h-[460px] scrollbar-thin pr-1">
+              ${branch.notices.map(n => `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                  <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+                    <span class="font-bold text-indigo-700">${escapeHtml(n.subject)} · ${escapeHtml(n.className)}</span>
+                    <span>${escapeHtml(n.date)}</span>
+                  </div>
+                  <div class="text-sm font-bold text-slate-900 mb-1">${escapeHtml(n.title)}</div>
+                  <div class="text-xs text-slate-600 line-clamp-2">${escapeHtml(n.homework)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherProgressView() {
+      const branch = getCurrentBranchObj();
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 animate-fade-up">
+          <!-- Progress Form -->
+          <form id="teacher-progress-form" class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="trending-up" class="w-5 h-5 text-indigo-600"></i>
+                수업 진도 기록
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">반별 진도 현황과 특이사항을 기록하세요.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">날짜</label>
+                <input type="date" name="date" value="${getTodayISO()}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">과목</label>
+                <select name="subject" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-indigo-500">
+                  <option value="수학">수학</option>
+                  <option value="과학">과학</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">수업 반</label>
+              <select name="className" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-indigo-500">
+                ${branch.classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">학습 단원명</label>
+              <input type="text" name="unit" required placeholder="예: 3단원. 이차함수의 그래프" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">교재 페이지</label>
+                <input type="text" name="pages" required placeholder="예: p.90 ~ p.98" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">진행 상태</label>
+                <select name="status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-indigo-500">
+                  <option value="진행중">진행중</option>
+                  <option value="완료">완료</option>
+                  <option value="보충필요">보충필요</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">진도 메모</label>
+              <textarea name="note" rows="2" placeholder="학생 이해도 및 다음 시간 계획" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500"></textarea>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition-colors">
+              진도 기록 저장
+            </button>
+          </form>
+
+          <!-- Progress History -->
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">누적 진도 기록 (${branch.progress.length})</h3>
+            <div class="space-y-3 overflow-y-auto max-h-[520px] scrollbar-thin pr-1">
+              ${branch.progress.map(p => {
+                const statusClass = p.status === '완료'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : p.status === '보충필요'
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200';
+                return `
+                  <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-50 text-indigo-700">${escapeHtml(p.subject)}</span>
+                        <span class="text-xs font-semibold text-slate-700">${escapeHtml(p.className)}</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusClass}">${escapeHtml(p.status)}</span>
+                        <span class="text-xs text-slate-400">${escapeHtml(p.date)}</span>
+                      </div>
+                    </div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHtml(p.unit)}</div>
+                    <div class="text-xs text-slate-600 mt-1">범위: <span class="font-medium">${escapeHtml(p.pages)}</span></div>
+                    ${p.note ? `<p class="text-xs text-slate-500 mt-1.5 bg-white p-2 rounded-lg border border-slate-100">${escapeHtml(p.note)}</p>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherReportForm() {
+      const branch = getCurrentBranchObj();
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 animate-fade-up">
+          <form id="teacher-report-form" class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-bar-chart" class="w-5 h-5 text-indigo-600"></i>
+                학습리포트 등록
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">등록한 학습리포트는 학부모 '학습리포트 열람' 화면에 즉시 반영됩니다.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">대상 학생</label>
+                <select name="studentId" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-indigo-500">
+                  ${branch.students.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.grade)})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">과목</label>
+                <select name="subject" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-indigo-500">
+                  <option value="수학">수학</option>
+                  <option value="과학">과학</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">평가 날짜</label>
+                <input type="date" name="date" value="${getTodayISO()}" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">리포트 제목 / 기간</label>
+                <input type="text" name="period" required placeholder="예: 12월 3주차 학습리포트" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">평가 단원</label>
+                <input type="text" name="unit" required placeholder="예: 피타고라스 정리" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">개념 이해도 (0~100)</label>
+                <input type="number" name="understanding" min="0" max="100" value="90" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">과제 수행률 (0~100)</label>
+                <input type="number" name="homework" min="0" max="100" value="95" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">수업 태도 (0~100)</label>
+                <input type="number" name="attitude" min="0" max="100" value="92" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">선생님 종합 의견</label>
+              <textarea name="comment" rows="3" required placeholder="학생의 강점, 보완할 점, 향후 학습 계획을 작성하세요." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500"></textarea>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              학습리포트 등록하기
+            </button>
+          </form>
+
+          <!-- Recent Reports -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">등록된 학습리포트 (${branch.reports.length})</h3>
+            <div class="space-y-2.5 overflow-y-auto max-h-[460px] scrollbar-thin pr-1">
+              ${branch.reports.map(r => {
+                const avg = Math.round((r.scores.understanding + r.scores.homework + r.scores.attitude) / 3);
+                return `
+                  <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <div class="flex items-center justify-between text-xs mb-1">
+                      <span class="font-bold text-slate-900">${escapeHtml(r.studentName)} · ${escapeHtml(r.subject)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[11px]">평균 ${avg}점</span>
+                    </div>
+                    <div class="text-xs font-medium text-indigo-700 mb-1">${escapeHtml(r.period)}</div>
+                    <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(r.comment)}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. MAIN RENDER & EVENT BINDING
+    // =========================================================================
+    function render() {
+      const app = document.getElementById('app');
+
+      if (!state.currentBranch) {
+        app.innerHTML = renderBranchSelection();
+      } else if (!state.currentRole) {
+        app.innerHTML = renderRoleSelection();
+      } else if (state.currentRole === 'student') {
+        app.innerHTML = renderStudentView();
+      } else if (state.currentRole === 'parent') {
+        app.innerHTML = renderParentView();
+      } else if (state.currentRole === 'teacher') {
+        app.innerHTML = renderTeacherView();
+      }
+
+      if (window.lucide) lucide.createIcons();
+      bindEvents();
+      renderChartIfVisible();
+
+      const chatBox = document.getElementById('chat-messages-box');
+      if (chatBox) {
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    function renderChartIfVisible() {
+      if (activeChartInstance) {
+        activeChartInstance.destroy();
+        activeChartInstance = null;
+      }
+      const canvas = document.getElementById('report-trend-chart');
+      if (!canvas || typeof Chart === 'undefined') return;
+
+      const branch = getCurrentBranchObj();
+      const selected = branch.reports.find(r => r.id === state.selectedReportId) || branch.reports[0];
+      if (!selected) return;
+
+      activeChartInstance = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: selected.trendLabels,
+          datasets: [{
+            label: `${selected.subject} 성취도 (점)`,
+            data: selected.trendScores,
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+            borderWidth: 3,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#4f46e5',
+            pointBorderWidth: 2.5,
+            pointRadius: 5,
+            fill: true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              min: 50,
+              max: 100,
+              ticks: { stepSize: 10, font: { size: 11 } },
+              grid: { color: '#e2e8f0' }
+            },
+            x: {
+              ticks: { font: { size: 11 } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-select-branch]').forEach(btn => {
+        btn.addEventListener('click', () => selectBranch(btn.dataset.selectBranch));
+      });
+
+      document.querySelectorAll('[data-select-role]').forEach(btn => {
+        btn.addEventListener('click', () => selectRole(btn.dataset.selectRole));
+      });
+
+      const backBranches = document.getElementById('btn-back-branches');
+      if (backBranches) backBranches.addEventListener('click', goBackToBranches);
+
+      const backRoles = document.getElementById('btn-back-roles');
+      if (backRoles) backRoles.addEventListener('click', goBackToRoles);
+
+      const resetBtn = document.getElementById('btn-reset-demo');
+      if (resetBtn) resetBtn.addEventListener('click', resetDemoData);
+
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('[data-filter-subject]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.noticeFilterSubject = btn.dataset.filterSubject;
+          saveState();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-ack-notice]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const branch = getCurrentBranchObj();
+          const notice = branch.notices.find(n => n.id === btn.dataset.ackNotice);
+          if (!notice) return;
+          if (state.currentRole === 'student') notice.acknowledgedByStudent = true;
+          if (state.currentRole === 'parent') notice.acknowledgedByParent = true;
+          saveState();
+          showToast('알림장을 확인했습니다.');
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-select-chat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedChatPartnerId = btn.dataset.selectChat;
+          saveState();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-select-report]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedReportId = btn.dataset.selectReport;
+          saveState();
+          render();
+        });
+      });
+
+      const chatForm = document.getElementById('chat-form');
+      if (chatForm) {
+        chatForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const input = document.getElementById('chat-input');
+          const text = input.value.trim();
+          if (!text) return;
+
+          const branch = getCurrentBranchObj();
+          const threadId = chatForm.dataset.threadId;
+          const sender = chatForm.dataset.senderType;
+          const name = chatForm.dataset.senderName;
+
+          if (!branch.chats[threadId]) branch.chats[threadId] = [];
+          branch.chats[threadId].push({
+            sender,
+            name,
+            text,
+            time: getCurrentTimeStr()
+          });
+          saveState();
+          render();
+        });
+      }
+
+      const noticeForm = document.getElementById('teacher-notice-form');
+      if (noticeForm) {
+        noticeForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(noticeForm);
+          const branch = getCurrentBranchObj();
+          branch.notices.unshift({
+            id: 'n_' + Date.now(),
+            date: fd.get('date'),
+            subject: fd.get('subject'),
+            className: fd.get('className'),
+            author: branch.teacherName,
+            title: fd.get('title').trim(),
+            content: fd.get('content').trim(),
+            homework: fd.get('homework').trim(),
+            memo: fd.get('memo').trim(),
+            acknowledgedByStudent: false,
+            acknowledgedByParent: false
+          });
+          saveState();
+          showToast('알림장이 등록되었습니다. 학생/학부모 화면에 바로 반영됩니다.');
+          render();
+        });
+      }
+
+      const progressForm = document.getElementById('teacher-progress-form');
+      if (progressForm) {
+        progressForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(progressForm);
+          const branch = getCurrentBranchObj();
+          branch.progress.unshift({
+            id: 'p_' + Date.now(),
+            date: fd.get('date'),
+            subject: fd.get('subject'),
+            className: fd.get('className'),
+            unit: fd.get('unit').trim(),
+            pages: fd.get('pages').trim(),
+            status: fd.get('status'),
+            note: fd.get('note').trim()
+          });
+          saveState();
+          showToast('수업 진도가 기록되었습니다.');
+          render();
+        });
+      }
+
+      const reportForm = document.getElementById('teacher-report-form');
+      if (reportForm) {
+        reportForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(reportForm);
+          const branch = getCurrentBranchObj();
+          const studentId = fd.get('studentId');
+          const student = branch.students.find(s => s.id === studentId) || branch.students[0];
+          const u = Number(fd.get('understanding'));
+          const h = Number(fd.get('homework'));
+          const a = Number(fd.get('attitude'));
+          const avg = Math.round((u + h + a) / 3);
+
+          const newReport = {
+            id: 'r_' + Date.now(),
+            date: fd.get('date'),
+            studentId: student.id,
+            studentName: student.name,
+            subject: fd.get('subject'),
+            period: fd.get('period').trim(),
+            unit: fd.get('unit').trim(),
+            scores: { understanding: u, homework: h, attitude: a },
+            trendLabels: ['11월 3주', '11월 4주', '12월 1주', '이번 평가'],
+            trendScores: [Math.max(55, avg - 8), Math.max(60, avg - 5), Math.max(65, avg - 2), avg],
+            comment: fd.get('comment').trim()
+          };
+          branch.reports.unshift(newReport);
+          state.selectedReportId = newReport.id;
+          saveState();
+          showToast('학습리포트가 등록되었습니다. 학부모 화면에서 확인할 수 있습니다.');
+          render();
+        });
+      }
+    }
+
+    // Boot
+    render();
+  </script>
+</body>
+</html>
